@@ -18,11 +18,10 @@
 # For local development use openbb_platform/docker-compose.yml instead.
 
 x-openbb: &openbb
-  build:
-    context: .
-    dockerfile: openbb_platform/Dockerfile
-    args:
-      - FETCH_BUILD_ASSETS=true
+  # Built by .github/workflows/publish-coolify-image.yml on each push to develop.
+  # To go back to an earlier build, replace "latest" with its "sha-<commit>" tag.
+  image: ghcr.io/jeffrycascate/openbb:latest
+  pull_policy: always
   restart: unless-stopped
   volumes:
     - openbb_home:/home/openbb
