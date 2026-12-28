@@ -112,6 +112,17 @@ def build_new_signature(path: str, func: Callable) -> Signature:
             )
         )
 
+    # The parameters added below are POSITIONAL_OR_KEYWORD, which must come before
+    # any keyword-only parameter.
+    var_kw_pos = next(
+        (
+            pos
+            for pos, parameter in enumerate(new_parameter_list)
+            if parameter.kind == Parameter.KEYWORD_ONLY
+        ),
+        var_kw_pos,
+    )
+
     if (
         CHARTING_INSTALLED
         and Charting is not None
@@ -141,7 +152,9 @@ def build_new_signature(path: str, func: Callable) -> Signature:
             )
             var_kw_pos += 1
 
-    if Env().API_AUTH:
+    # An endpoint function registered on several routes already carries this
+    # parameter from the first one, because its signature is updated in place.
+    if Env().API_AUTH and "__authenticated_user_settings" not in sig.parameters:
         new_parameter_list.insert(
             var_kw_pos,
             Parameter(

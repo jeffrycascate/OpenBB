@@ -1,0 +1,73 @@
+# Production deployment of the OpenBB REST API and MCP server on Coolify.
+#
+# Coolify resource settings:
+#   Build Pack:              Docker Compose
+#   Base Directory:          /
+#   Docker Compose Location: /docker-compose.coolify.yml
+#
+# Coolify generates every SERVICE_* value: the SERVICE_URL_<service>_<port>
+# entries assign a domain and route it to that container port, and the
+# SERVICE_PASSWORD_* values appear under "Environment Variables".
+#
+# No host ports are published; the Coolify proxy is the only way in.
+# For local development use openbb_platform/docker-compose.yml instead.
+
+x-openbb: &openbb
+  build:
+    context: .
+    dockerfile: openbb_platform/Dockerfile
+    args:
+      - FETCH_BUILD_ASSETS=true
+  restart: unless-stopped
+  volumes:
+    - openbb_home:/home/openbb
+
+services:
+  api:
+    <<: *openbb
+    command: ["openbb-api"]
+    expose:
+      - "6900"
+    environment:
+      - SERVICE_URL_API_6900
+      # HTTP Basic credentials for the data endpoints.
+      - OPENBB_API_AUTH=true
+      - OPENBB_API_USERNAME=${OPENBB_API_USERNAME:-openbb}
+      - OPENBB_API_PASSWORD=${SERVICE_PASSWORD_API}
+      # Optional data provider credentials.
+      - FRED_API_KEY=${FRED_API_KEY:-}
+      - BLS_API_KEY=${BLS_API_KEY:-}
+      - EIA_API_KEY=${EIA_API_KEY:-}
+      - CONGRESS_GOV_API_KEY=${CONGRESS_GOV_API_KEY:-}
+      - CFTC_APP_TOKEN=${CFTC_APP_TOKEN:-}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:6900/', timeout=5)"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 120s
+
+  mcp:
+    <<: *openbb
+    command: ["openbb-mcp"]
+    expose:
+      - "8001"
+    environment:
+      - SERVICE_URL_MCP_8001
+      # Clients send "Authorization: Bearer <base64 of openbb:SERVICE_PASSWORD_MCP>".
+      - OPENBB_MCP_SERVER_AUTH=["openbb","${SERVICE_PASSWORD_MCP}"]
+      - FRED_API_KEY=${FRED_API_KEY:-}
+      - BLS_API_KEY=${BLS_API_KEY:-}
+      - EIA_API_KEY=${EIA_API_KEY:-}
+      - CONGRESS_GOV_API_KEY=${CONGRESS_GOV_API_KEY:-}
+      - CFTC_APP_TOKEN=${CFTC_APP_TOKEN:-}
+    healthcheck:
+      # Every MCP route requires the token, so only check that the port accepts connections.
+      test: ["CMD", "python", "-c", "import socket; socket.create_connection(('127.0.0.1', 8001), 5).close()"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 120s
+
+volumes:
+  openbb_home:
