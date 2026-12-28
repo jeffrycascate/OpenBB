@@ -1,5 +1,5 @@
 # .git is intentionally NOT excluded: dev_install.py resolves the installable
-# package set via `git ls-files`, so the build stage needs a real git index.
+# package set via `git ls-files`. Without it, the Dockerfile indexes the context.
 #
 # Everything outside openbb_platform/, cli/, and .git is irrelevant to this
 # image and gets excluded explicitly (desktop/ alone is a ~29GB node_modules
@@ -12,6 +12,8 @@ wargame
 cookiecutter
 build
 docs
+.env
+**/.env
 .venv
 **/.venv
 __pycache__

@@ -20,6 +20,20 @@ RUN pip install --no-cache-dir uv
 
 COPY . .
 
+# dev_install.py finds the packages with `git ls-files`. Coolify deletes .git
+# before building, so index the copied files when the context has no repository.
+RUN if [ ! -e .git ]; then \
+        git init --quiet . \
+        && git add --force --intent-to-add openbb_platform cli; \
+    fi
+
+# Set to "true" to take the provider catalogs from the published wheels instead
+# of crawling each source API, which needs an EIA API key.
+ARG FETCH_BUILD_ASSETS=false
+RUN if [ "$FETCH_BUILD_ASSETS" = "true" ]; then \
+        python openbb_platform/fetch_build_assets.py; \
+    fi
+
 RUN python openbb_platform/dev_install.py --routers
 
 FROM python:3.11-slim

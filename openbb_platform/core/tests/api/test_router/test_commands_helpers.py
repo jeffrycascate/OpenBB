@@ -103,6 +103,30 @@ def test_build_new_signature_inserts_auth_param_when_api_auth(monkeypatch):
     assert "__authenticated_user_settings" in names
 
 
+def test_build_new_signature_keeps_one_auth_param_for_shared_endpoint(monkeypatch):
+    from openbb_core.api.router import commands as cmds
+
+    monkeypatch.setattr(cmds, "Env", type("E", (), {"API_AUTH": True}))
+
+    def f(x: int) -> None: ...
+
+    f.__signature__ = build_new_signature("/p", f)
+    new_sig = build_new_signature("/q", f)
+    names = [p.name for p in new_sig.parameters.values()]
+    assert names == ["x", "__authenticated_user_settings"]
+
+
+def test_build_new_signature_inserts_auth_param_before_keyword_only(monkeypatch):
+    from openbb_core.api.router import commands as cmds
+
+    monkeypatch.setattr(cmds, "Env", type("E", (), {"API_AUTH": True}))
+
+    def f(x: int, *, y: int) -> None: ...
+
+    names = list(build_new_signature("/p", f).parameters)
+    assert names == ["x", "__authenticated_user_settings", "y"]
+
+
 def test_build_new_signature_inserts_chart_param_when_charting_enabled(monkeypatch):
     from openbb_core.api.router import commands as cmds
 
